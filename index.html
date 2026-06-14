@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETF公开资料投研辅助 Dashboard</title>
+    <style>
+        :root {
+            --bg-body: #0a0f1e;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --primary: #38bdf8;
+            --primary-gradient: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            --accent-purple: #a855f7;
+            --accent-orange: #f59e0b;
+            --accent-green: #10b981;
+            --accent-gray: #64748b;
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --border-glass: rgba(255, 255, 255, 0.1);
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: radial-gradient(circle at top right, #1e293b, #0a0f1e);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .dashboard-container {
+            max-width: 1440px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+
+        /* Hero Header */
+        header.hero-section {
+            grid-column: span 12;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 30px;
+            margin-bottom: 10px;
+        }
+
+        .hero-left h1 {
+            font-size: 2.2rem;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .hero-left .subtitle {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+        }
+
+        .tag-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .tag {
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-glass);
+            color: var(--text-dim);
+        }
+
+        .hero-right {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .gauge-container {
+            position: relative;
+            width: 100px;
+            height: 100px;
+        }
+
+        .gauge-svg {
+            transform: rotate(-90deg);
+        }
+
+        .gauge-circle-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.1);
+            stroke-width: 8;
+        }
+
+        .gauge-circle-fill {
+            fill: none;
+            stroke: var(--primary);
+            stroke-width: 8;
+            stroke-dasharray: 251.2; /* 2 * PI * 40 */
+            stroke-dashoffset: 3.14; /* 100 - 98.76 = 1.24% of 251.2 */
+            stroke-linecap: round;
+        }
+
+        .gauge-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .gauge-val { font-size: 0.9rem; font-weight: bold; color: var(--primary); }
+        .gauge-lab { font-size: 0.6rem; color: var(--text-dim); }
+
+        .status-labels {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .dot-green { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+        .dot-blue { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+        .dot-gray { background: var(--accent-gray); }
+
+        /* Metrics Cards */
+        .metrics-section {
+            grid-column: span 12;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+        }
+
+        .metric-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 25px 15px;
+        }
+
+        .metric-title {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .metric-val {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #fff;
+        }
+
+        .metric-badge {
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent-gray);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Sector & Holdings */
+        .chart-section-left { grid-column: span 6; }
+        .chart-section-right { grid-column: span 6; }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .card-header h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-header h2::before {
+            content: "";
+            width: 4px;
+            height: 18px;
+            background: var(--primary-gradient);
+            border-radius: 2px;
+        }
+
+        .bar-chart-container {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .bar-row {
+            display: grid;
+            grid-template-columns: 140px 1fr 60px;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .bar-label { font-size: 0.85rem; color: var(--text-dim); }
+        .bar-track {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: var(--primary-gradient);
+            border-radius: 5px;
+        }
+
+        .bar-percent {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-align: right;
+            color: var(--primary);
+        }
+
+        .top-3 .bar-fill { background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%); }
+        .top-3 .bar-label { color: #fbbf24; font-weight: 600; }
+
+        /* Risk Matrix */
+        .risk-matrix-section { grid-column: span 12; }
+        .risk-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .risk-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .risk-dim { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; display: block; }
+        .risk-key { font-size: 0.95rem; font-weight: 600; margin-bottom: 8px; display: block; color: var(--primary); }
+        .risk-status-tag {
+            display: inline-block;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--accent-orange);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        /* F-I-O Layering */
+        .fio-section { grid-column: span 8; }
+        .compliance-section { grid-column: span 4; }
+
+        .fio-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .fio-card {
+            padding: 15px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .fio-header {
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .fio-fact { color: var(--accent-green); }
+        .fio-infer { color: var(--primary); }
+        .fio-op { color: var(--accent-purple); }
+
+        .fio-content { font-size: 0.8rem; color: var(--text-dim); line-height: 1.6; }
+
+        /* Compliance */
+        .check-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .check-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px;
+            background: rgba(16, 185, 129, 0.05);
+            border: 1px solid rgba(16, 185, 129, 0.1);
+            border-radius: 10px;
+        }
+
+        .check-icon { font-size: 1.2rem; color: var(--accent-green); margin-bottom: 5px; }
+        .check-label { font-size: 0.7rem; color: var(--text-dim); }
+        .check-status { font-size: 0.75rem; font-weight: bold; color: var(--accent-green); }
+
+        /* Checklist */
+        .audit-section { grid-column: span 12; }
+        .audit-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .audit-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            background: rgba(255, 255, 255, 0.02);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px dashed var(--border-glass);
+        }
+
+        .audit-dot { width: 6px; height: 6px; background: var(--accent-gray); border-radius: 50%; }
+
+        /* Footer */
+        footer.bottom-bar {
+            grid-column: span 12;
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--accent-gray);
+            font-size: 0.75rem;
+            line-height: 1.8;
+            border-top: 1px solid var(--border-glass);
+            margin-top: 20px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .metrics-section { grid-template-columns: repeat(3, 1fr); }
+            .chart-section-left, .chart-section-right { grid-column: span 12; }
+            .fio-section, .compliance-section { grid-column: span 12; }
+            .risk-grid { grid-template-columns: repeat(2, 1fr); }
+            .audit-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .hero-section { flex-direction: column; text-align: center; }
+            .hero-right { margin-top: 20px; }
+            .metrics-section { grid-template-columns: repeat(2, 1fr); }
+            .risk-grid { grid-template-columns: 1fr; }
+            .fio-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <!-- Hero Area -->
+    <header class="hero-section glass-card">
+        <div class="hero-left">
+            <h1>ETF公开资料投研辅助 Dashboard</h1>
+            <p class="subtitle">风险周期框架 × 华泰柏瑞沪深300ETF (510300)</p>
+            <div class="tag-group">
+                <span class="tag">2024年年度报告</span>
+                <span class="tag">公开资料</span>
+                <span class="tag">课程研究训练</span>
+                <span class="tag">非投资建议</span>
+            </div>
+        </div>
+        <div class="hero-right">
+            <div class="gauge-container">
+                <svg class="gauge-svg" width="100" height="100">
+                    <circle class="gauge-circle-bg" cx="50" cy="50" r="40"></circle>
+                    <circle class="gauge-circle-fill" cx="50" cy="50" r="40"></circle>
+                </svg>
+                <div class="gauge-text">
+                    <div class="gauge-val">98.76%</div>
+                    <div class="gauge-lab">权益仓位</div>
+                </div>
+            </div>
+            <div class="status-labels">
+                <div class="status-item"><span class="status-dot dot-green"></span><span>数据来源：已核查</span></div>
+                <div class="status-item"><span class="status-dot dot-blue"></span><span>合规边界：已启用</span></div>
+                <div class="status-item"><span class="status-dot dot-gray"></span><span>外部周期：待核查</span></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Core Metrics -->
+    <section class="metrics-section">
+        <div class="metric-card glass-card">
+            <span class="metric-title">基金资产净值</span>
+            <span class="metric-val">3596.27亿</span>
+            <span class="metric-badge">历史年报数据</span>
+        </div>
+        <div class="metric-card glass-card">
+            <span class="metric-title">份额净值</span>
+            <span class="metric-val">4.0233</span>
+            <span class="metric-badge">单位：人民币元</span>
+        </div>
+        <div class="metric-card glass-card">
+            <span class="metric-title">净值增长率</span>
+            <span class="metric-val" style="color: var(--accent-orange);">17.38%</span>
+            <span class="metric-badge">2024年度</span>
+        </div>
+        <div class="metric-card glass-card">
+            <span class="metric-title">基准收益率</span>
+            <span class="metric-val">14.68%</span>
+            <span class="metric-badge">业绩比较基准</span>
+        </div>
+        <div class="metric-card glass-card">
+            <span class="metric-title">年度超额收益</span>
+            <span class="metric-val" style="color: var(--accent-green);">+2.70%</span>
+            <span class="metric-badge">不代表未来表现</span>
+        </div>
+        <div class="metric-card glass-card">
+            <span class="metric-title">权益投资占比</span>
+            <span class="metric-val">98.76%</span>
+            <span class="metric-badge">期末资产组合</span>
+        </div>
+    </section>
+
+    <!-- Sector Exposure -->
+    <section class="chart-section-left glass-card">
+        <div class="card-header">
+            <h2>行业暴露可视化</h2>
+            <span class="tag">Industry Exposure</span>
+        </div>
+        <div class="bar-chart-container">
+            <div class="bar-row">
+                <span class="bar-label">制造业</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 51.72%"></div></div>
+                <span class="bar-percent">51.72%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">金融业</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 24.31%"></div></div>
+                <span class="bar-percent">24.31%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">采矿业</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 4.74%"></div></div>
+                <span class="bar-percent">4.74%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">信息技术服务</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 4.71%"></div></div>
+                <span class="bar-percent">4.71%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">电力热力燃气</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 3.79%"></div></div>
+                <span class="bar-percent">3.79%</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Top Holdings -->
+    <section class="chart-section-right glass-card">
+        <div class="card-header">
+            <h2>前十大持仓排名</h2>
+            <span class="tag">Top 10 Holdings</span>
+        </div>
+        <div class="bar-chart-container">
+            <div class="bar-row top-3">
+                <span class="bar-label">1. 贵州茅台</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 4.60%"></div></div>
+                <span class="bar-percent">4.60%</span>
+            </div>
+            <div class="bar-row top-3">
+                <span class="bar-label">2. 宁德时代</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 3.37%"></div></div>
+                <span class="bar-percent">3.37%</span>
+            </div>
+            <div class="bar-row top-3">
+                <span class="bar-label">3. 中国平安</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 2.72%"></div></div>
+                <span class="bar-percent">2.72%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">4. 招商银行</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 2.33%; opacity: 0.7;"></div></div>
+                <span class="bar-percent">2.33%</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">5. 美的集团</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 1.76%; opacity: 0.7;"></div></div>
+                <span class="bar-percent">1.76%</span>
+            </div>
+            <div class="bar-row" style="opacity: 0.5;">
+                <span class="bar-label">6. 长江电力</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 1.74%"></div></div>
+                <span class="bar-percent">1.74%</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Risk Cycle Matrix -->
+    <section class="risk-matrix-section glass-card">
+        <div class="card-header">
+            <h2>风险周期分析矩阵</h2>
+            <span class="tag">Risk Cycle Framework</span>
+        </div>
+        <div class="risk-grid">
+            <div class="risk-item">
+                <span class="risk-dim">资产配置</span>
+                <span class="risk-key">权益仓位高</span>
+                <span class="risk-status-tag">风险：市场波动</span>
+            </div>
+            <div class="risk-item">
+                <span class="risk-dim">行业暴露</span>
+                <span class="risk-key">制造业+金融业占比较高</span>
+                <span class="risk-status-tag">风险：行业集中</span>
+            </div>
+            <div class="risk-item">
+                <span class="risk-dim">持仓集中度</span>
+                <span class="risk-key">前十大合计约 22.33%</span>
+                <span class="risk-status-tag">风险：权重股波动</span>
+            </div>
+            <div class="risk-item">
+                <span class="risk-dim">跟踪表现</span>
+                <span class="risk-key">2024年超额收益 2.70%</span>
+                <span class="risk-status-tag">风险：不可持续外推</span>
+            </div>
+            <div class="risk-item">
+                <span class="risk-dim">产品结构</span>
+                <span class="risk-key">ETF 交易型开放式</span>
+                <span class="risk-status-tag">风险：折溢价待核查</span>
+            </div>
+            <div class="risk-item">
+                <span class="risk-dim">外部周期</span>
+                <span class="risk-key">宏观/估值/情绪/政策</span>
+                <span class="risk-status-tag" style="background: rgba(100, 116, 139, 0.1); color: var(--accent-gray); border-color: var(--border-glass);">风险：待核查</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- FIO Layering -->
+    <section class="fio-section glass-card">
+        <div class="card-header">
+            <h2>事实 / 推断 / 观点分层</h2>
+            <span class="tag">F-I-O Analysis</span>
+        </div>
+        <div class="fio-grid">
+            <div class="fio-card">
+                <div class="fio-header fio-fact"><span>◆</span> 事实 Facts</div>
+                <p class="fio-content">年报披露的资产净值、份额净值、权益仓位、行业分布等审计口径数据。</p>
+            </div>
+            <div class="fio-card">
+                <div class="fio-header fio-infer"><span>◆</span> 推断 Inferences</div>
+                <p class="fio-content">基金净值表现主要受沪深300成分股价格波动及权益市场系统性影响。</p>
+            </div>
+            <div class="fio-card">
+                <div class="fio-header fio-op"><span>◆</span> 观点 Opinions</div>
+                <p class="fio-content">该样本适合展示ETF公开资料整理规范及金融合规复核训练全流程。</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Compliance -->
+    <section class="compliance-section glass-card">
+        <div class="card-header">
+            <h2>合规复核状态</h2>
+            <span class="tag">Compliance Audit</span>
+        </div>
+        <div class="check-grid">
+            <div class="check-card">
+                <span class="check-icon">✓</span>
+                <span class="check-label">建议屏蔽</span>
+                <span class="check-status">通过</span>
+            </div>
+            <div class="check-card">
+                <span class="check-icon">✓</span>
+                <span class="check-label">收益预测</span>
+                <span class="check-status">通过</span>
+            </div>
+            <div class="check-card">
+                <span class="check-icon">✓</span>
+                <span class="check-label">事实区分</span>
+                <span class="check-status">通过</span>
+            </div>
+            <div class="check-card">
+                <span class="check-icon">✓</span>
+                <span class="check-label">待查保留</span>
+                <span class="check-status">通过</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Audit Items -->
+    <section class="audit-section glass-card">
+        <div class="card-header">
+            <h2>待核查清单 (Checklist)</h2>
+            <span class="tag">To Be Verified</span>
+        </div>
+        <div class="audit-grid">
+            <div class="audit-item"><span class="audit-dot"></span><span>宏观周期数据补充</span></div>
+            <div class="audit-item"><span class="audit-dot"></span><span>指数估值分位点</span></div>
+            <div class="audit-item"><span class="audit-dot"></span><span>成交额及折溢价</span></div>
+            <div class="audit-item"><span class="audit-dot"></span><span>市场情绪数据</span></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bottom-bar">
+        <p>本页面内容由 ETF公开资料投研辅助 Skill 生成，资料调阅日期：2026-06-14</p>
+        <p style="color: var(--accent-orange); font-weight: bold;">【合规提示】仅用于课程学习和研究训练，不构成投资建议。公开资料整理内容不代表人工核查结论。</p>
+    </footer>
+</div>
+
+</body>
+</html>
